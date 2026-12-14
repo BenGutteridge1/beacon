@@ -1,4 +1,4 @@
-import { PluginSettingTab, Setting, type App } from "obsidian";
+import { PluginSettingTab, Setting, type App, type SettingDefinitionItem } from "obsidian";
 import type BeaconPlugin from "./main";
 import type { NoteSort, VaultSort } from "./search/results";
 
@@ -40,60 +40,100 @@ export function readSettings(raw: unknown): BeaconSettings {
 const KEYS: [string, string][] = [
 	["Tab", "Switch between this note and the vault"],
 	["⌥⌘S", "Next sort order"],
-	["⌥⌘Z", "Fuzzy matching on or off"],
+	["⌥⌘Z", "Turn fuzzy matching on or off"],
 	["↑ ↓", "Move through results"],
 	["↵", "Open the result"],
 	["⌘↵", "Open the result in a new tab"],
-	["Esc", "Close"],
+	["Esc", "Close the sort menu, then the bar"],
 ];
+
+const TEXT = {
+	fuzzyName: "Fuzzy matching",
+	fuzzyDesc: "Also find words with a typo or two. Exact matches always rank first.",
+	excludedName: "Excluded paths",
+	excludedDesc: "One folder, path or pattern per line, such as Templates or Archive/**/*.md. These notes are never searched.",
+	recentName: "Recent searches",
+	recentDesc: "Shown when the search bar opens empty.",
+	keysHeading: "Keys in the search bar",
+	keysNote: "Every action is also a command, so you can give it your own hotkey in Settings › Hotkeys.",
+};
+
+type SettingKey = "fuzzy" | "excluded";
 
 export class BeaconSettingTab extends PluginSettingTab {
 	constructor(app: App, private readonly plugin: BeaconPlugin) {
 		super(app, plugin);
 	}
 
+	/** Obsidian 1.13 and later: drawn by Obsidian and included in settings search. */
+	getSettingDefinitions(): SettingDefinitionItem<SettingKey>[] {
+		return [
+			{ name: TEXT.fuzzyName, desc: TEXT.fuzzyDesc, control: { type: "toggle", key: "fuzzy" } },
+			{
+				name: TEXT.excludedName,
+				desc: TEXT.excludedDesc,
+				control: { type: "textarea", key: "excluded", rows: 4 },
+			},
+			{
+				name: TEXT.recentName,
+				desc: TEXT.recentDesc,
+				render: (setting) => {
+					setting.addButton((b) => b.setButtonText("Clear").onClick(() => void this.clearRecent()));
+				},
+			},
+			{
+				type: "group",
+				heading: TEXT.keysHeading,
+				items: [
+					...KEYS.map(([key, what]) => ({ name: what, desc: key, aliases: ["beacon", "hotkey", "shortcut"] })),
+					{ name: "Custom hotkeys", desc: TEXT.keysNote },
+				],
+			},
+		];
+	}
+
+	getControlValue(key: string): unknown {
+		return key === "fuzzy" ? this.plugin.settings.fuzzy : key === "excluded" ? this.plugin.settings.excluded : undefined;
+	}
+
+	async setControlValue(key: string, value: unknown): Promise<void> {
+		if (key === "fuzzy" && typeof value === "boolean") this.plugin.settings.fuzzy = value;
+		else if (key === "excluded" && typeof value === "string") this.plugin.settings.excluded = value;
+		else return;
+		await this.plugin.saveSettings();
+		if (key === "excluded") this.plugin.applyExclusions();
+	}
+
+	private async clearRecent(): Promise<void> {
+		this.plugin.settings.recent = [];
+		await this.plugin.saveSettings();
+	}
+
+	/** Fallback for Obsidian versions before 1.13, which don't read the definitions above. */
 	display(): void {
 		const { containerEl } = this;
 		containerEl.empty();
 
 		new Setting(containerEl)
-			.setName("Fuzzy matching")
-			.setDesc("Also find words with a typo or two. Exact matches always rank first.")
-			.addToggle((t) => t.setValue(this.plugin.settings.fuzzy).onChange(async (v) => {
-				this.plugin.settings.fuzzy = v;
-				await this.plugin.saveSettings();
-			}));
+			.setName(TEXT.fuzzyName)
+			.setDesc(TEXT.fuzzyDesc)
+			.addToggle((t) => t.setValue(this.plugin.settings.fuzzy).onChange((v) => this.setControlValue("fuzzy", v)));
 
 		new Setting(containerEl)
-			.setName("Excluded paths")
-			.setDesc("One folder, path or pattern per line, such as Templates or Archive/**/*.md. These notes are never searched.")
+			.setName(TEXT.excludedName)
+			.setDesc(TEXT.excludedDesc)
 			.addTextArea((t) => {
-				t.setValue(this.plugin.settings.excluded).onChange(async (v) => {
-					this.plugin.settings.excluded = v;
-					await this.plugin.saveSettings();
-					this.plugin.applyExclusions();
-				});
+				t.setValue(this.plugin.settings.excluded).onChange((v) => this.setControlValue("excluded", v));
 				t.inputEl.rows = 4;
 			});
 
 		new Setting(containerEl)
-			.setName("Recent searches")
-			.setDesc("Shown when the search bar opens empty.")
-			.addButton((b) => b.setButtonText("Clear").onClick(async () => {
-				this.plugin.settings.recent = [];
-				await this.plugin.saveSettings();
-			}));
+			.setName(TEXT.recentName)
+			.setDesc(TEXT.recentDesc)
+			.addButton((b) => b.setButtonText("Clear").onClick(() => void this.clearRecent()));
 
-		new Setting(containerEl).setName("Keys in the search bar").setHeading();
-		const list = containerEl.createDiv({ cls: "beacon-settings-keys" });
-		for (const [key, what] of KEYS) {
-			const row = list.createDiv({ cls: "beacon-settings-key" });
-			row.createEl("kbd", { text: key });
-			row.createSpan({ text: what });
-		}
-		containerEl.createEl("p", {
-			cls: "setting-item-description",
-			text: "Every action is also a command, so you can give it your own hotkey in Settings › Hotkeys.",
-		});
+		new Setting(containerEl).setName(TEXT.keysHeading).setHeading();
+		for (const [key, what] of KEYS) new Setting(containerEl).setName(what).setDesc(key);
+		new Setting(containerEl).setName("Custom hotkeys").setDesc(TEXT.keysNote);
 	}
 }

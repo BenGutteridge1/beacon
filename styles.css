@@ -68,8 +68,23 @@ body.theme-dark {
 	height: 30px;
 }
 
-.beacon-bubble {
-	all: unset;
+.beacon-search button.beacon-bubble {
+	appearance: none;
+	margin: 0;
+	padding: 0;
+	border: none;
+	border-radius: 0;
+	background: transparent;
+	box-shadow: none;
+	outline: none;
+	font: inherit;
+	font-weight: inherit;
+	letter-spacing: inherit;
+	line-height: inherit;
+	color: inherit;
+	text-align: inherit;
+	min-height: 0;
+	height: auto;
 	box-sizing: border-box;
 	width: 30px;
 	height: 30px;
@@ -86,15 +101,16 @@ body.theme-dark {
 	transition: background-color 120ms ease, border-color 120ms ease;
 }
 
-.beacon-bubble:hover {
+.beacon-search button.beacon-bubble:hover {
 	background: color-mix(in srgb, var(--beacon-surface), var(--beacon-text) 6%);
 }
 
-.beacon-bubble.beacon-scope {
+.beacon-search button.beacon-bubble.beacon-scope {
 	color: var(--beacon-accent);
 }
 
-.beacon-bubble.is-active {
+.beacon-search button.beacon-bubble.is-active,
+.beacon-search button.beacon-bubble.is-active:hover {
 	color: var(--beacon-accent);
 	background: color-mix(in srgb, var(--beacon-accent) 16%, var(--beacon-surface));
 	border-color: color-mix(in srgb, var(--beacon-accent) 45%, transparent);
@@ -134,7 +150,22 @@ body.theme-dark {
 
 .beacon-search .beacon-input,
 .beacon-headings .beacon-input {
-	all: unset;
+	appearance: none;
+	margin: 0;
+	padding: 0;
+	border: none;
+	border-radius: 0;
+	background: transparent;
+	box-shadow: none;
+	outline: none;
+	font: inherit;
+	font-weight: inherit;
+	letter-spacing: inherit;
+	line-height: inherit;
+	color: inherit;
+	text-align: inherit;
+	min-height: 0;
+	height: auto;
 	flex: 1;
 	min-width: 0;
 	height: 100%;
@@ -181,8 +212,25 @@ body.theme-dark {
 	color: var(--beacon-ember);
 }
 
-.beacon-fuzzy {
-	all: unset;
+.beacon-capsule button.beacon-fuzzy {
+	appearance: none;
+	margin: 0;
+	padding: 0;
+	border: none;
+	border-radius: 0;
+	background: transparent;
+	box-shadow: none;
+	outline: none;
+	font: inherit;
+	font-weight: inherit;
+	letter-spacing: inherit;
+	line-height: inherit;
+	color: inherit;
+	text-align: inherit;
+	min-height: 0;
+	height: auto;
+	background: transparent;
+	box-shadow: none;
 	box-sizing: border-box;
 	width: 20px;
 	height: 20px;
@@ -195,17 +243,18 @@ body.theme-dark {
 	cursor: var(--cursor);
 }
 
-.beacon-fuzzy .beacon-icon {
+.beacon-capsule button.beacon-fuzzy .beacon-icon {
 	width: 13px;
 	height: 13px;
 	stroke-width: 2.2;
 }
 
-.beacon-fuzzy:hover {
+.beacon-capsule button.beacon-fuzzy:hover {
 	color: var(--beacon-muted);
 }
 
-.beacon-fuzzy.is-active {
+.beacon-capsule button.beacon-fuzzy.is-active,
+.beacon-capsule button.beacon-fuzzy.is-active:hover {
 	color: var(--beacon-accent);
 	background: color-mix(in srgb, var(--beacon-accent) 18%, transparent);
 }
@@ -222,7 +271,6 @@ body.theme-dark {
 	max-height: 360px;
 	overflow-y: auto;
 	overscroll-behavior: contain;
-	scrollbar-width: none;
 }
 
 .beacon-card::-webkit-scrollbar {
@@ -258,7 +306,8 @@ body.theme-dark {
 .beacon-simple-row.is-selected,
 .beacon-more.is-selected,
 .beacon-heading-row.is-selected,
-.beacon-menu-item.is-selected {
+.beacon-menu button.beacon-menu-item.is-selected,
+.beacon-menu button.beacon-menu-item.is-selected:hover {
 	background: var(--beacon-soft);
 }
 
@@ -346,9 +395,10 @@ body.theme-dark {
 }
 
 .beacon-mark.is-fuzzy {
-	background: color-mix(in srgb, var(--color-accent) 12%, transparent);
-	text-decoration: underline dotted color-mix(in srgb, var(--color-accent) 90%, transparent);
-	text-underline-offset: 3px;
+	/* A dotted underline drawn as a background, under the soft fill. */
+	background:
+		linear-gradient(to right, var(--color-accent) 50%, transparent 50%) left bottom / 4px 1px repeat-x,
+		color-mix(in srgb, var(--color-accent) 12%, transparent);
 }
 
 .beacon-line {
@@ -532,8 +582,25 @@ body.theme-dark {
 	color: var(--beacon-faint);
 }
 
-.beacon-menu-item {
-	all: unset;
+.beacon-menu button.beacon-menu-item {
+	appearance: none;
+	margin: 0;
+	padding: 0;
+	border: none;
+	border-radius: 0;
+	background: transparent;
+	box-shadow: none;
+	outline: none;
+	font: inherit;
+	font-weight: inherit;
+	letter-spacing: inherit;
+	line-height: inherit;
+	color: inherit;
+	text-align: inherit;
+	min-height: 0;
+	height: auto;
+	background: transparent;
+	box-shadow: none;
 	box-sizing: border-box;
 	display: flex;
 	align-items: center;
@@ -546,18 +613,18 @@ body.theme-dark {
 	cursor: var(--cursor);
 }
 
-.beacon-menu-item .beacon-icon {
+.beacon-menu button.beacon-menu-item .beacon-icon {
 	width: 14px;
 	height: 14px;
 	color: var(--beacon-muted);
 }
 
-.beacon-menu-item.is-selected .beacon-icon,
+.beacon-menu button.beacon-menu-item.is-selected .beacon-icon,
 .beacon-menu-check {
 	color: var(--beacon-accent);
 }
 
-.beacon-menu-item:not(.is-selected):hover {
+.beacon-menu button.beacon-menu-item:not(.is-selected):hover {
 	background: color-mix(in srgb, var(--beacon-text) 5%, transparent);
 }
 
@@ -591,8 +658,23 @@ body.theme-dark {
 	padding: 0 5px 0 11px;
 }
 
-.beacon-depth {
-	all: unset;
+.beacon-capsule button.beacon-depth {
+	appearance: none;
+	margin: 0;
+	padding: 0;
+	border: none;
+	border-radius: 0;
+	background: transparent;
+	box-shadow: none;
+	outline: none;
+	font: inherit;
+	font-weight: inherit;
+	letter-spacing: inherit;
+	line-height: inherit;
+	color: inherit;
+	text-align: inherit;
+	min-height: 0;
+	height: auto;
 	box-sizing: border-box;
 	height: 20px;
 	min-width: 26px;
@@ -608,7 +690,7 @@ body.theme-dark {
 	cursor: var(--cursor);
 }
 
-.beacon-depth:hover {
+.beacon-capsule button.beacon-depth:hover {
 	color: var(--beacon-text);
 }
 
@@ -669,24 +751,6 @@ body.theme-dark {
 	color: var(--text-on-accent);
 }
 
-/* ------------------------------------------------------------ settings */
-
-.beacon-settings-keys {
-	display: grid;
-	grid-template-columns: max-content 1fr;
-	gap: 6px 14px;
-	margin: 8px 0 12px;
-	font-size: var(--font-ui-small);
-}
-
-.beacon-settings-key {
-	display: contents;
-}
-
-.beacon-settings-key kbd {
-	justify-self: start;
-}
-
 /* ------------------------------------------------------------ phones */
 
 .is-phone .beacon-search {
@@ -694,7 +758,7 @@ body.theme-dark {
 	width: calc(100% - 16px);
 }
 
-.is-phone .beacon-bubble {
+.is-phone .beacon-search button.beacon-bubble {
 	width: 34px;
 	height: 34px;
 }

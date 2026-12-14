@@ -2,6 +2,8 @@
 
 Beacon is a compact search bar for Obsidian. It floats over the note you're working in and searches either that note or the whole vault. A separate heading navigator lets you jump around the note's outline. Colours come from your theme and accent colour.
 
+![Beacon searching the vault, with results grouped by note](./assets/vault-search-dark.png)
+
 ## Search
 
 Run **Beacon: Search this note** or **Beacon: Search the vault**. The bar opens centred at the top of the note, in three parts:
@@ -11,6 +13,8 @@ Run **Beacon: Search this note** or **Beacon: Search the vault**. The bar opens 
 - **Sort bubble** on the right: opens the sort menu.
 
 The field only ever holds what you typed. Switching scope never adds a path or folder to the query.
+
+![Searching the current note: each match shows its heading path, and the editor scrolls to the selected one](./assets/note-search-dark.png)
 
 - **Note results** show the heading path above each match and its line number. As you move through results, the editor scrolls to each match and highlights it.
 - **Vault results** are grouped by note, with the note's folder, when it was last changed, and how many matches it has. Each note shows two matches at first; press **↓** to load the rest.
@@ -29,6 +33,8 @@ Matching ignores letter case, accents, curly quotes and hyphen variants. Bold, l
 
 Each scope remembers its own sort order across restarts.
 
+![The sort menu for vault results](./assets/sort-menu-dark.png)
+
 ### Fuzzy matching
 
 When fuzzy matching is on, Beacon also finds words with a typo or two. It only uses real words from your vault, and the first letter must match, so you don't get unrelated results. Fuzzy matches have a dotted underline, and the count says "fuzzy".
@@ -37,11 +43,21 @@ When fuzzy matching is on, Beacon also finds words with a typo or two. It only u
 
 Run **Beacon: Open heading navigator**. A panel opens on the right of the note with the note's headings, indented by level.
 
+![The heading navigator docked on the right of the note](./assets/headings-dark.png)
+
 - A gold dot marks the heading your cursor is under, and it starts selected.
 - Type to filter. The headings above each match stay visible, dimmed, so you can see where it sits.
 - The **H2 / H3 / H4 / All** chip sets how deep the outline goes, and Beacon remembers it.
 - **↑↓** scroll the note to each heading. **Enter** or a click jumps there.
 - **Esc** or a click outside closes the panel.
+
+## Light mode
+
+Beacon takes its colours from your theme, so it fits in light mode too.
+
+![Vault search in light mode](./assets/vault-search-light.png)
+
+![The heading navigator in light mode](./assets/headings-light.png)
 
 ## Keys
 
