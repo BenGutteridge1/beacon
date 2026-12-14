@@ -1,6 +1,6 @@
 {
   "name": "beacon",
-  "version": "2.0.1",
+  "version": "2.0.2",
   "description": "Compact, accurate search for the current note or the whole vault, plus a heading navigator.",
   "main": "main.js",
   "scripts": {
