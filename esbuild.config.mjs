@@ -1,8 +1,9 @@
 import esbuild from "esbuild";
 import process from "process";
-import { builtinModules } from "node:module";
+import { builtinModules as builtins } from "node:module";
 
-const production = process.argv[2] === "production";
+const prod = process.argv[2] === "production";
+
 const context = await esbuild.context({
   entryPoints: ["src/main.ts"],
   bundle: true,
@@ -20,20 +21,20 @@ const context = await esbuild.context({
     "@lezer/common",
     "@lezer/highlight",
     "@lezer/lr",
-    ...builtinModules,
+    ...builtins,
   ],
   format: "cjs",
-  target: "es2021",
+  target: "es2020",
   logLevel: "info",
-  sourcemap: production ? false : "inline",
+  sourcemap: prod ? false : "inline",
   treeShaking: true,
   outfile: "main.js",
-  minify: production,
+  minify: prod,
 });
 
-if (production) {
+if (prod) {
   await context.rebuild();
-  await context.dispose();
+  process.exit(0);
 } else {
   await context.watch();
 }

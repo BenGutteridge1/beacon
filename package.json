@@ -1,20 +1,18 @@
 {
-  "name": "obsidian-beacon",
-  "version": "1.5.2",
-  "description": "A fast, theme-aware search and heading navigation plugin for Obsidian.",
+  "name": "beacon",
+  "version": "2.0.0",
+  "description": "Compact, accurate search for the current note or the whole vault, plus a heading navigator.",
   "main": "main.js",
-  "type": "module",
   "scripts": {
     "dev": "node esbuild.config.mjs",
-    "build": "tsc --noEmit --skipLibCheck && node esbuild.config.mjs production",
-    "test": "vitest run",
-    "lint": "eslint ."
+    "build": "tsc -noEmit -skipLibCheck && node esbuild.config.mjs production",
+    "test": "node tests/run.mjs",
+    "lint": "eslint src"
   },
   "keywords": [
     "obsidian",
     "search",
-    "markdown",
-    "beacon"
+    "headings"
   ],
   "author": "Ben Gutteridge",
   "license": "MIT",
@@ -27,16 +25,15 @@
   },
   "homepage": "https://github.com/BenGutteridge1/beacon#readme",
   "devDependencies": {
-    "@eslint/js": "^9.39.5",
-    "@types/node": "^22.15.17",
-    "esbuild": "^0.25.5",
+    "@codemirror/state": "^6.4.0",
+    "@codemirror/view": "^6.26.0",
+    "@types/node": "^22.0.0",
+    "esbuild": "^0.24.0",
     "eslint": "^9.39.5",
-    "eslint-plugin-obsidianmd": "^0.4.1",
-    "globals": "^17.11.0",
-    "jiti": "^2.7.0",
+    "eslint-plugin-obsidianmd": "^0.6.0",
     "obsidian": "latest",
-    "typescript": "^5.8.3",
-    "typescript-eslint": "^8.67.0",
-    "vitest": "^3.2.4"
+    "tslib": "^2.6.0",
+    "typescript": "^5.6.0",
+    "typescript-eslint": "^8.75.0"
   }
 }

@@ -1,389 +1,99 @@
-import {
-  App,
-  Plugin,
-  PluginSettingTab,
-} from "obsidian";
-import type { SettingDefinitionItem } from "obsidian";
-import type { TFile } from "obsidian";
-import { HeadingNavigatorModal } from "./heading-navigator";
-import { compilePathExclusions } from "./path-exclusions";
-import { SearchIndex } from "./search-index";
-import { FloatingSearchModal, noticeNoActiveFile } from "./search-modal";
-import type {
-  FloatingSearchSettings,
-  SearchScope,
-  SortMode,
-} from "./types";
+import { MarkdownView, Plugin } from "obsidian";
+import { highlightExtension } from "./editor/highlight";
+import { VaultIndex } from "./search/vault-index";
+import { BeaconSettingTab, readSettings, type BeaconSettings } from "./settings";
+import { HeadingsPanel } from "./ui/headings-panel";
+import { SearchBar } from "./ui/search-bar";
 
-const DEFAULT_SETTINGS: FloatingSearchSettings = {
-  defaultScope: "file",
-  blurBackground: true,
-  fuzzy: false,
-  excludeHeadingMatches: false,
-  excludeExcalidrawData: false,
-  excludeExcalidrawDataFromHeadings: false,
-  excludedFiles: "",
-  sort: "relevance",
-  resultLimit: 100,
-};
+export default class BeaconPlugin extends Plugin {
+	settings!: BeaconSettings;
+	index!: VaultIndex;
+	bar!: SearchBar;
+	headings!: HeadingsPanel;
 
-export default class FloatingSearchPlugin extends Plugin {
-  settings: FloatingSearchSettings = DEFAULT_SETTINGS;
-  index!: SearchIndex;
-  private activeModal: FloatingSearchModal | undefined;
-  private activeHeadingNavigator: HeadingNavigatorModal | undefined;
-  private isExcludedPath = compilePathExclusions("");
-  private searchableFiles: TFile[] | undefined;
+	async onload(): Promise<void> {
+		this.settings = readSettings(await this.loadData());
+		this.index = new VaultIndex(this.app);
+		this.applyExclusions();
+		this.registerEditorExtension(highlightExtension);
+		this.bar = new SearchBar(this);
+		this.headings = new HeadingsPanel(this);
 
-  async onload(): Promise<void> {
-    await this.loadSettings();
-    this.index = new SearchIndex(this.app.vault, this.app.metadataCache);
-    this.index.start(this);
-    this.addSettingTab(new FloatingSearchSettingTab(this.app, this));
-    this.registerEvent(this.app.vault.on("create", () => this.invalidateSearchableFiles()));
-    this.registerEvent(this.app.vault.on("delete", () => this.invalidateSearchableFiles()));
-    this.registerEvent(this.app.vault.on("rename", () => this.invalidateSearchableFiles()));
+		this.addCommand({
+			id: "search-note",
+			name: "Search this note",
+			icon: "file-search",
+			callback: () => this.bar.open("note"),
+		});
+		this.addCommand({
+			id: "search-vault",
+			name: "Search the vault",
+			icon: "search",
+			callback: () => this.bar.open("vault"),
+		});
+		this.addCommand({
+			id: "toggle-scope",
+			name: "Switch search between this note and the vault",
+			icon: "arrow-left-right",
+			callback: () => this.bar.toggleScope(),
+		});
+		this.addCommand({
+			id: "cycle-sort",
+			name: "Next sort order",
+			icon: "arrow-down-wide-narrow",
+			checkCallback: (checking) => {
+				if (!this.bar.isOpen) return false;
+				if (!checking) this.bar.cycleSort();
+				return true;
+			},
+		});
+		this.addCommand({
+			id: "toggle-fuzzy",
+			name: "Turn fuzzy matching on or off",
+			icon: "waves",
+			callback: () => void this.bar.toggleFuzzy(),
+		});
+		this.addCommand({
+			id: "heading-navigator",
+			name: "Open heading navigator",
+			icon: "heading",
+			checkCallback: (checking) => {
+				if (!this.app.workspace.getActiveViewOfType(MarkdownView)) return false;
+				if (!checking) this.headings.toggle();
+				return true;
+			},
+		});
+		this.addCommand({
+			id: "heading-depth",
+			name: "Next heading level filter",
+			icon: "list-tree",
+			callback: () => void this.headings.cycleDepth(),
+		});
 
-    this.addCommand({
-      id: "open-current-file-search",
-      name: "Open search for current file",
-      icon: "file-search",
-      checkCallback: (checking) => {
-        const available = this.app.workspace.getActiveFile()?.extension === "md";
-        if (available && !checking) this.openSearch("file");
-        return available;
-      },
-    });
-    this.addCommand({
-      id: "open-vault-search",
-      name: "Open search for all files",
-      icon: "search",
-      callback: () => this.openSearch("vault"),
-    });
-    this.addCommand({
-      id: "toggle-search-scope",
-      name: "Toggle current file / all files",
-      icon: "arrow-left-right",
-      callback: () => {
-        if (this.activeModal) void this.activeModal.toggleScope();
-        else this.openSearch(this.settings.defaultScope === "file" ? "vault" : "file");
-      },
-    });
-    this.addCommand({
-      id: "cycle-result-sort",
-      name: "Cycle result sorting",
-      icon: "list-filter",
-      callback: () => {
-        if (this.activeModal) void this.activeModal.cycleSort();
-        else void this.cycleStoredSort();
-      },
-    });
-    this.addCommand({
-      id: "open-property-search",
-      name: "Open property search",
-      icon: "braces",
-      callback: () => {
-        if (this.activeModal) void this.activeModal.setScope("properties");
-        else this.openSearch("properties");
-      },
-    });
-    this.addCommand({
-      id: "open-tag-search",
-      name: "Open tag search",
-      icon: "tags",
-      callback: () => {
-        if (this.activeModal) void this.activeModal.setScope("tags");
-        else this.openSearch("tags");
-      },
-    });
-    this.addCommand({
-      id: "open-heading-navigator",
-      name: "Open heading navigator for current file",
-      icon: "list-tree",
-      checkCallback: (checking) => {
-        const available = this.app.workspace.getActiveFile()?.extension === "md";
-        if (available && !checking) this.openHeadingNavigator();
-        return available;
-      },
-    });
-    this.addCommand({
-      id: "select-previous-item",
-      name: "Select previous result or heading",
-      icon: "arrow-up",
-      checkCallback: (checking) => {
-        const modal = this.activeModal ?? this.activeHeadingNavigator;
-        if (!modal) return false;
-        if (!checking) modal.moveSelection(-1);
-        return true;
-      },
-    });
-    this.addCommand({
-      id: "select-next-item",
-      name: "Select next result or heading",
-      icon: "arrow-down",
-      checkCallback: (checking) => {
-        const modal = this.activeModal ?? this.activeHeadingNavigator;
-        if (!modal) return false;
-        if (!checking) modal.moveSelection(1);
-        return true;
-      },
-    });
-    this.addCommand({
-      id: "activate-selected-item",
-      name: "Open selected result or heading",
-      icon: "corner-down-left",
-      checkCallback: (checking) => {
-        const available = Boolean(this.activeModal ?? this.activeHeadingNavigator);
-        if (available && !checking) {
-          if (this.activeModal) void this.activeModal.openSelected();
-          else void this.activeHeadingNavigator?.jumpToSelected();
-        }
-        return available;
-      },
-    });
-    this.addCommand({
-      id: "select-next-matching-heading",
-      name: "Select next matching heading",
-      icon: "repeat",
-      checkCallback: (checking) => {
-        if (!this.activeHeadingNavigator) return false;
-        if (!checking) this.activeHeadingNavigator.cycleMatches();
-        return true;
-      },
-    });
-    this.addCommand({
-      id: "close-active-panel",
-      name: "Close search or heading navigator",
-      icon: "x",
-      checkCallback: (checking) => {
-        const modal = this.activeModal ?? this.activeHeadingNavigator;
-        if (!modal) return false;
-        if (!checking) modal.close();
-        return true;
-      },
-    });
+		this.addSettingTab(new BeaconSettingTab(this.app, this));
 
-    this.addRibbonIcon("search", "Search all files", () => {
-      this.openSearch("vault");
-    });
-  }
+		this.registerEvent(this.app.workspace.on("active-leaf-change", (leaf) => {
+			this.bar.onLeafChange(leaf);
+			this.headings.onLeafChange(leaf);
+		}));
 
-  onunload(): void {
-    this.activeModal?.close();
-    this.activeHeadingNavigator?.close();
-  }
+		this.app.workspace.onLayoutReady(() => {
+			this.index.register(this);
+			// Build in the background once Obsidian has settled.
+			window.setTimeout(() => void this.index.ready(), 2000);
+		});
+	}
 
-  openSearch(scope: SearchScope): void {
-    if (scope === "file" && this.app.workspace.getActiveFile()?.extension !== "md") {
-      noticeNoActiveFile();
-      return;
-    }
-    this.activeModal?.close();
-    this.activeHeadingNavigator?.close();
-    this.activeModal = new FloatingSearchModal(this.app, this, scope);
-    this.activeModal.open();
-  }
+	onunload(): void {
+		this.bar?.close(false);
+		this.headings?.close(false);
+	}
 
-  modalClosed(modal: FloatingSearchModal): void {
-    if (this.activeModal === modal) this.activeModal = undefined;
-  }
+	applyExclusions(): void {
+		this.index.setExclusions(this.settings.excluded.split("\n"));
+	}
 
-  openHeadingNavigator(): void {
-    const file = this.app.workspace.getActiveFile();
-    if (file?.extension !== "md") {
-      noticeNoActiveFile();
-      return;
-    }
-    this.activeModal?.close();
-    this.activeHeadingNavigator?.close();
-    this.activeHeadingNavigator = new HeadingNavigatorModal(this.app, this, file);
-    this.activeHeadingNavigator.open();
-  }
-
-  headingNavigatorClosed(modal: HeadingNavigatorModal): void {
-    if (this.activeHeadingNavigator === modal) this.activeHeadingNavigator = undefined;
-  }
-
-  isFileExcluded(path: string): boolean {
-    return this.isExcludedPath(path);
-  }
-
-  getSearchableMarkdownFiles(): TFile[] {
-    this.searchableFiles ??= this.app.vault
-      .getMarkdownFiles()
-      .filter((file) => !this.isFileExcluded(file.path));
-    return this.searchableFiles;
-  }
-
-  async updateSettings(patch: Partial<FloatingSearchSettings>): Promise<void> {
-    this.settings = { ...this.settings, ...patch };
-    if (patch.excludedFiles !== undefined) {
-      this.isExcludedPath = compilePathExclusions(this.settings.excludedFiles);
-      this.invalidateSearchableFiles();
-    }
-    await this.saveData(this.settings);
-  }
-
-  private async loadSettings(): Promise<void> {
-    const loaded = (await this.loadData()) as Partial<FloatingSearchSettings> | null;
-    this.settings = {
-      defaultScope: loaded?.defaultScope === "vault" ? "vault" : "file",
-      blurBackground: loaded?.blurBackground ?? DEFAULT_SETTINGS.blurBackground,
-      fuzzy: loaded?.fuzzy ?? DEFAULT_SETTINGS.fuzzy,
-      excludeHeadingMatches:
-        loaded?.excludeHeadingMatches ?? DEFAULT_SETTINGS.excludeHeadingMatches,
-      excludeExcalidrawData:
-        loaded?.excludeExcalidrawData ?? DEFAULT_SETTINGS.excludeExcalidrawData,
-      excludeExcalidrawDataFromHeadings:
-        loaded?.excludeExcalidrawDataFromHeadings ??
-        DEFAULT_SETTINGS.excludeExcalidrawDataFromHeadings,
-      excludedFiles:
-        typeof loaded?.excludedFiles === "string"
-          ? loaded.excludedFiles
-          : DEFAULT_SETTINGS.excludedFiles,
-      sort: loaded?.sort ?? DEFAULT_SETTINGS.sort,
-      resultLimit: loaded?.resultLimit ?? DEFAULT_SETTINGS.resultLimit,
-    };
-    this.isExcludedPath = compilePathExclusions(this.settings.excludedFiles);
-    this.invalidateSearchableFiles();
-  }
-
-  private invalidateSearchableFiles(): void {
-    this.searchableFiles = undefined;
-  }
-
-  private async cycleStoredSort(): Promise<void> {
-    const sorts: SortMode[] = ["relevance", "file", "location", "modified"];
-    const next = sorts[(sorts.indexOf(this.settings.sort) + 1) % sorts.length];
-    await this.updateSettings({ sort: next });
-  }
-
-}
-
-class FloatingSearchSettingTab extends PluginSettingTab {
-  constructor(app: App, private readonly plugin: FloatingSearchPlugin) {
-    super(app, plugin);
-  }
-
-  override getSettingDefinitions(): SettingDefinitionItem[] {
-    return [
-      {
-        name: "Default scope",
-        desc: "Choose where search starts. The scope dropdown never changes your query text.",
-        control: {
-          type: "dropdown",
-          key: "defaultScope",
-          options: { file: "This file", vault: "All files" },
-          defaultValue: DEFAULT_SETTINGS.defaultScope,
-        },
-      },
-      {
-        name: "Blur background",
-        desc: "Blur the note behind the search panel. Applies the next time search is opened.",
-        control: {
-          type: "toggle",
-          key: "blurBackground",
-          defaultValue: DEFAULT_SETTINGS.blurBackground,
-        },
-      },
-      {
-        name: "Fuzzy matching",
-        desc: "Allow characters to match in sequence when there is no direct match.",
-        control: {
-          type: "toggle",
-          key: "fuzzy",
-          defaultValue: DEFAULT_SETTINGS.fuzzy,
-        },
-      },
-      {
-        name: "Exclude heading matches",
-        desc: "Hide result cards caused by matches on heading lines. Headings still appear as location context for matching content.",
-        control: {
-          type: "toggle",
-          key: "excludeHeadingMatches",
-          defaultValue: DEFAULT_SETTINGS.excludeHeadingMatches,
-        },
-      },
-      {
-        name: "Exclude Excalidraw data",
-        desc: "Ignore the Excalidraw data section and its nested content until the next peer heading.",
-        control: {
-          type: "toggle",
-          key: "excludeExcalidrawData",
-          defaultValue: DEFAULT_SETTINGS.excludeExcalidrawData,
-        },
-      },
-      {
-        name: "Excluded files",
-        desc: "Exclude files from every search mode. Enter one vault-relative path or glob per line, for example Archive/, Private.md, or *.excalidraw.md.",
-        control: {
-          type: "textarea",
-          key: "excludedFiles",
-          placeholder: "Archive/\nPrivate.md\n*.excalidraw.md",
-          rows: 4,
-          defaultValue: DEFAULT_SETTINGS.excludedFiles,
-        },
-      },
-      {
-        name: "Exclude Excalidraw data from heading navigator",
-        desc: "Hide the Excalidraw data heading and all headings nested beneath it in the heading navigator.",
-        control: {
-          type: "toggle",
-          key: "excludeExcalidrawDataFromHeadings",
-          defaultValue: DEFAULT_SETTINGS.excludeExcalidrawDataFromHeadings,
-        },
-      },
-      {
-        name: "Result limit",
-        desc: "Limit rendered results to keep the panel fast in large vaults.",
-        control: {
-          type: "dropdown",
-          key: "resultLimit",
-          options: { "50": "50", "100": "100", "200": "200" },
-          defaultValue: String(DEFAULT_SETTINGS.resultLimit),
-        },
-      },
-    ];
-  }
-
-  override getControlValue(key: string): unknown {
-    if (key === "resultLimit") return String(this.plugin.settings.resultLimit);
-    if (key in this.plugin.settings) {
-      return this.plugin.settings[key as keyof FloatingSearchSettings];
-    }
-    return undefined;
-  }
-
-  override async setControlValue(key: string, value: unknown): Promise<void> {
-    switch (key) {
-      case "defaultScope":
-        if (value === "file" || value === "vault") {
-          await this.plugin.updateSettings({ defaultScope: value });
-        }
-        return;
-      case "fuzzy":
-      case "blurBackground":
-      case "excludeHeadingMatches":
-      case "excludeExcalidrawData":
-      case "excludeExcalidrawDataFromHeadings":
-        if (typeof value === "boolean") {
-          await this.plugin.updateSettings({ [key]: value });
-        }
-        return;
-      case "excludedFiles":
-        if (typeof value === "string") {
-          await this.plugin.updateSettings({ excludedFiles: value });
-        }
-        return;
-      case "resultLimit": {
-        const limit = Number(value);
-        if (limit === 50 || limit === 100 || limit === 200) {
-          await this.plugin.updateSettings({ resultLimit: limit });
-        }
-        return;
-      }
-      default:
-        return;
-    }
-  }
+	async saveSettings(): Promise<void> {
+		await this.saveData(this.settings);
+	}
 }

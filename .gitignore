@@ -1,6 +1,7 @@
 node_modules/
 main.js
+.test-build/
 *.map
+data.json
 .DS_Store
-work/
-outputs/
+listing/
