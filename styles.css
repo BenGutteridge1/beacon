@@ -745,8 +745,12 @@ body.theme-dark {
 }
 
 /* Anchor the outline to the top so it doesn't jump when the keyboard opens. */
+.is-mobile .beacon-search {
+	top: var(--beacon-top, 12px);
+}
+
 .is-mobile .beacon-headings {
-	top: 12px;
+	top: var(--beacon-top, 12px);
 	transform: none;
 }
 
@@ -761,7 +765,7 @@ body.theme-dark {
 }
 
 .is-phone .beacon-search {
-	top: 8px;
+	top: var(--beacon-top, 8px);
 	width: calc(100% - 16px);
 }
 
@@ -782,7 +786,7 @@ body.theme-dark {
 }
 
 .is-phone .beacon-headings {
-	top: 8px;
+	top: var(--beacon-top, 8px);
 	right: 8px;
 	width: min(300px, calc(100% - 16px));
 }

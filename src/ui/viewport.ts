@@ -5,10 +5,26 @@ export function roomBelow(top: number, edges: number[], margin = 8, minimum = 12
 	return Math.max(minimum, Math.round(Math.min(...finite) - top - margin));
 }
 
+/** Bottom edge, in viewport pixels, of an element that is showing; null if it isn't. */
+function shownBottom(el: Element | null | undefined): number | null {
+	if (!el) return null;
+	const r = el.getBoundingClientRect();
+	return r.height > 0 ? r.bottom : null;
+}
+
+/** Top edge, in viewport pixels, of an element that is showing; null if it isn't. */
+function shownTop(el: Element | null | undefined): number | null {
+	if (!el) return null;
+	const r = el.getBoundingClientRect();
+	return r.height > 0 ? r.top : null;
+}
+
 /**
- * On phones and tablets, keep a panel's list above the on-screen keyboard and the
- * mobile toolbar. Sets --beacon-room on the panel; the stylesheet caps the list's
- * height with it. Returns a function that stops tracking.
+ * On phones and tablets, keep a panel clear of what Obsidian draws over the note:
+ * the status bar and floating note header above, and the on-screen keyboard,
+ * mobile toolbar and navigation bar below. Sets --beacon-top (where the panel
+ * starts) and --beacon-room (how tall its list may grow). Returns a function
+ * that stops tracking.
  */
 export function fitAboveKeyboard(root: HTMLElement, host: HTMLElement): () => void {
 	const win = root.win;
@@ -18,16 +34,24 @@ export function fitAboveKeyboard(root: HTMLElement, host: HTMLElement): () => vo
 
 	const apply = (): void => {
 		frame = 0;
+		const hostRect = host.getBoundingClientRect();
+
+		// Start below the status bar and any note header floating over the host.
+		const inset = parseFloat(win.getComputedStyle(doc.body).getPropertyValue("--safe-area-inset-top")) || 0;
+		const header = host.closest(".workspace-leaf-content")?.querySelector(":scope > .view-header");
+		const cover = Math.max(inset, shownBottom(header) ?? 0);
+		if (cover > hostRect.top) root.style.setProperty("--beacon-top", `${Math.round(cover - hostRect.top + 8)}px`);
+		else root.style.removeProperty("--beacon-top");
+
 		// The list starts just under the bar, which stays put while results change.
 		const lead = root.firstElementChild;
 		if (!lead) return;
 		const top = lead.getBoundingClientRect().bottom + 6;
-		const edges = [host.getBoundingClientRect().bottom, win.innerHeight];
+		const edges = [hostRect.bottom, win.innerHeight];
 		if (viewport) edges.push(viewport.offsetTop + viewport.height);
-		const toolbar = doc.querySelector<HTMLElement>(".mobile-toolbar");
-		if (toolbar) {
-			const r = toolbar.getBoundingClientRect();
-			if (r.height > 0) edges.push(r.top);
+		for (const sel of [".mobile-toolbar", ".mobile-navbar"]) {
+			const edge = shownTop(doc.querySelector(sel));
+			if (edge !== null && edge > top) edges.push(edge);
 		}
 		root.style.setProperty("--beacon-room", `${roomBelow(top, edges)}px`);
 	};
