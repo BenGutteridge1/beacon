@@ -1,7 +1,7 @@
 {
   "id": "vault-searchlight",
   "name": "Beacon",
-  "version": "2.0.0",
+  "version": "2.0.1",
   "minAppVersion": "1.5.7",
   "description": "Compact, accurate search for the current note or the whole vault, plus a heading navigator.",
   "author": "Ben Gutteridge",
