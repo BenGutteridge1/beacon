@@ -8,6 +8,7 @@ import { projectBlock, lineOf } from "../text/blocks";
 import { fold } from "../text/fold";
 import type { Projection } from "../text/project";
 import { clearMatches, showMatches, type SourceRange } from "../editor/highlight";
+import { fitAboveKeyboard } from "./viewport";
 import { hiddenLabel, icon, relativeTime, renderMarked, renderSnippet, type IconName } from "./dom";
 
 type Scope = "note" | "vault";
@@ -38,6 +39,8 @@ const VAULT_SORTS: { id: VaultSort; label: string; icon: IconName }[] = [
 
 const NOTE_PAGE = 60;
 const VAULT_PAGE = 25;
+/** Work time between pauses while searching; shorter on phones and tablets. */
+const SEARCH_SLICE_MS = Platform.isMobile ? 6 : 10;
 const ROWS_PER_NOTE = 2;
 
 export class SearchBar {
@@ -63,6 +66,7 @@ export class SearchBar {
 	private timer = 0;
 	private progressTimer = 0;
 	private onScroll: (() => void) | null = null;
+	private unfit: (() => void) | null = null;
 
 	private noteHits: Hit[] = [];
 	private noteRanges: SourceRange[] = [];
@@ -115,6 +119,7 @@ export class SearchBar {
 		this.updateSortButton();
 		this.updateFuzzyButton();
 		activeDocument.addEventListener("pointerdown", this.outside, true);
+		if (Platform.isMobile && this.root) this.unfit = fitAboveKeyboard(this.root, host);
 		this.input.focus();
 		this.input.select();
 		this.run();
@@ -126,6 +131,8 @@ export class SearchBar {
 		window.clearTimeout(this.timer);
 		window.clearInterval(this.progressTimer);
 		activeDocument.removeEventListener("pointerdown", this.outside, true);
+		this.unfit?.();
+		this.unfit = null;
 		const query = this.input.value.trim();
 		if (query.length >= 2 && this.resultCount > 0) this.remember(query);
 		if (this.view) clearMatches(this.view);
@@ -134,7 +141,8 @@ export class SearchBar {
 		this.menu = null;
 		this.host?.removeClass("beacon-host");
 		this.host = null;
-		if (restoreFocus && this.view) this.view.editor.focus();
+		// On phones and tablets, focusing the editor would raise the keyboard.
+		if (restoreFocus && this.view && !Platform.isMobile) this.view.editor.focus();
 		this.items = [];
 		this.noteHits = [];
 		this.vaultResult = null;
@@ -476,7 +484,7 @@ export class SearchBar {
 			if (token.cancelled) return;
 		}
 		const prepared = this.prepare(query);
-		const result = await searchVault(prepared, index.entries.values(), token);
+		const result = await searchVault(prepared, index.entries.values(), token, SEARCH_SLICE_MS);
 		if (!result || token.cancelled || !this.root) return;
 		this.vaultResult = result;
 		this.resultCount = result.total;
@@ -613,7 +621,7 @@ export class SearchBar {
 			const index = this.plugin.index;
 			await index.ready();
 			if (token.cancelled) return;
-			const result = await searchVault(this.prepare(query), index.entries.values(), token);
+			const result = await searchVault(this.prepare(query), index.entries.values(), token, SEARCH_SLICE_MS);
 			if (!result || token.cancelled) return;
 			if (result.total === 0) {
 				el.addClass("is-static", "is-muted");
@@ -819,7 +827,7 @@ export class SearchBar {
 		const leaf = sameLeaf ?? app.workspace.getLeaf(newTab ? "tab" : false);
 		const currentFile = leaf.view instanceof MarkdownView ? leaf.view.file : null;
 		if (currentFile?.path !== file.path) await leaf.openFile(file, { active: true });
-		app.workspace.setActiveLeaf(leaf, { focus: true });
+		app.workspace.setActiveLeaf(leaf, { focus: !Platform.isMobile });
 		const view = leaf.view;
 		if (!(view instanceof MarkdownView)) return;
 		if (view.getMode() === "preview") {
@@ -831,7 +839,7 @@ export class SearchBar {
 		const b = editor.offsetToPos(to);
 		editor.setSelection(a, b);
 		editor.scrollIntoView({ from: a, to: b }, true);
-		editor.focus();
+		if (!Platform.isMobile) editor.focus();
 	}
 }
 

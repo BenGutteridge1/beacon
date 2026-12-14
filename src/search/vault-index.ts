@@ -1,7 +1,10 @@
-import { getAllTags, TFile, type App, type CachedMetadata, type Plugin } from "obsidian";
+import { getAllTags, Platform, TFile, type App, type CachedMetadata, type Plugin } from "obsidian";
 import type { FileEntry } from "./engine";
 import { WORD_RE } from "./engine";
 import { makeEntry } from "./entry";
+
+/** Work time between pauses; shorter on phones and tablets so typing stays smooth. */
+const SLICE_MS = Platform.isMobile ? 6 : 10;
 
 function yieldToUi(): Promise<void> {
 	return new Promise((resolve) => window.setTimeout(resolve, 0));
@@ -102,7 +105,7 @@ export class VaultIndex {
 				}
 			}
 			this.progress = (i + 1) / Math.max(1, files.length);
-			if (performance.now() - slice > 10) {
+			if (performance.now() - slice > SLICE_MS) {
 				await yieldToUi();
 				slice = performance.now();
 			}

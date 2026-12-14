@@ -1,4 +1,4 @@
-import { PluginSettingTab, Setting, type App, type SettingDefinitionItem } from "obsidian";
+import { Platform, PluginSettingTab, Setting, type App, type SettingDefinitionItem } from "obsidian";
 import type BeaconPlugin from "./main";
 import type { NoteSort, VaultSort } from "./search/results";
 
@@ -84,6 +84,8 @@ export class BeaconSettingTab extends PluginSettingTab {
 			{
 				type: "group",
 				heading: TEXT.keysHeading,
+				// Phones have no keyboard shortcuts to list.
+				visible: !Platform.isPhone,
 				items: [
 					...KEYS.map(([key, what]) => ({ name: what, desc: key, aliases: ["beacon", "hotkey", "shortcut"] })),
 					{ name: "Custom hotkeys", desc: TEXT.keysNote },
@@ -132,6 +134,7 @@ export class BeaconSettingTab extends PluginSettingTab {
 			.setDesc(TEXT.recentDesc)
 			.addButton((b) => b.setButtonText("Clear").onClick(() => void this.clearRecent()));
 
+		if (Platform.isPhone) return;
 		new Setting(containerEl).setName(TEXT.keysHeading).setHeading();
 		for (const [key, what] of KEYS) new Setting(containerEl).setName(what).setDesc(key);
 		new Setting(containerEl).setName("Custom hotkeys").setDesc(TEXT.keysNote);

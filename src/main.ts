@@ -70,6 +70,9 @@ export default class BeaconPlugin extends Plugin {
 			callback: () => void this.headings.cycleDepth(),
 		});
 
+		// A one-tap way in on phones, where there are no hotkeys. Hide it from the ribbon menu if not wanted.
+		this.addRibbonIcon("search", "Beacon search", () => this.bar.open("vault"));
+
 		this.addSettingTab(new BeaconSettingTab(this.app, this));
 
 		this.registerEvent(this.app.workspace.on("active-leaf-change", (leaf) => {

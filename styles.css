@@ -95,8 +95,10 @@ body.theme-dark {
 	transition: background-color 120ms ease, border-color 120ms ease;
 }
 
-.beacon-search button.beacon-bubble:hover {
-	background: color-mix(in srgb, var(--beacon-surface), var(--beacon-text) 6%);
+@media (hover: hover) {
+	.beacon-search button.beacon-bubble:hover {
+		background: color-mix(in srgb, var(--beacon-surface), var(--beacon-text) 6%);
+	}
 }
 
 .beacon-search button.beacon-bubble.beacon-scope {
@@ -236,8 +238,10 @@ body.theme-dark {
 	stroke-width: 2.2;
 }
 
-.beacon-capsule button.beacon-fuzzy:hover {
-	color: var(--beacon-muted);
+@media (hover: hover) {
+	.beacon-capsule button.beacon-fuzzy:hover {
+		color: var(--beacon-muted);
+	}
 }
 
 .beacon-capsule button.beacon-fuzzy.is-active,
@@ -282,11 +286,13 @@ body.theme-dark {
 	padding: 5px 9px 6px 29px;
 }
 
-.beacon-result:hover,
-.beacon-simple-row:not(.is-static):hover,
-.beacon-more:hover,
-.beacon-heading-row:not(.is-context):hover {
-	background: color-mix(in srgb, var(--beacon-text) 5%, transparent);
+@media (hover: hover) {
+	.beacon-result:hover,
+	.beacon-simple-row:not(.is-static):hover,
+	.beacon-more:hover,
+	.beacon-heading-row:not(.is-context):hover {
+		background: color-mix(in srgb, var(--beacon-text) 5%, transparent);
+	}
 }
 
 .beacon-result.is-selected,
@@ -605,8 +611,10 @@ body.theme-dark {
 	color: var(--beacon-accent);
 }
 
-.beacon-menu button.beacon-menu-item:not(.is-selected):hover {
-	background: color-mix(in srgb, var(--beacon-text) 5%, transparent);
+@media (hover: hover) {
+	.beacon-menu button.beacon-menu-item:not(.is-selected):hover {
+		background: color-mix(in srgb, var(--beacon-text) 5%, transparent);
+	}
 }
 
 .beacon-menu-label {
@@ -665,8 +673,10 @@ body.theme-dark {
 	cursor: var(--cursor);
 }
 
-.beacon-capsule button.beacon-depth:hover {
-	color: var(--beacon-text);
+@media (hover: hover) {
+	.beacon-capsule button.beacon-depth:hover {
+		color: var(--beacon-text);
+	}
 }
 
 .beacon-headings .beacon-card {
@@ -726,7 +736,29 @@ body.theme-dark {
 	color: var(--text-on-accent);
 }
 
-/* ------------------------------------------------------------ phones */
+/* ------------------------------------------------------------ phones and tablets */
+
+/* --beacon-room is the space between the bar and the on-screen keyboard or
+   mobile toolbar, kept up to date by viewport.ts. */
+.is-mobile .beacon-search .beacon-card {
+	max-height: var(--beacon-room, 50vh);
+}
+
+/* Anchor the outline to the top so it doesn't jump when the keyboard opens. */
+.is-mobile .beacon-headings {
+	top: 12px;
+	transform: none;
+}
+
+.is-mobile .beacon-headings .beacon-card {
+	max-height: min(70vh, var(--beacon-room, 70vh));
+}
+
+.is-mobile .beacon-search button,
+.is-mobile .beacon-headings button,
+.is-mobile .beacon-card {
+	touch-action: manipulation;
+}
 
 .is-phone .beacon-search {
 	top: 8px;
@@ -734,20 +766,46 @@ body.theme-dark {
 }
 
 .is-phone .beacon-search button.beacon-bubble {
-	width: 34px;
-	height: 34px;
+	width: 40px;
+	height: 40px;
 }
 
 .is-phone .beacon-bar,
 .is-phone .beacon-capsule {
-	height: 34px;
+	height: 40px;
+	border-radius: 20px;
 }
 
-.is-phone .beacon-card {
-	max-height: 50vh;
+/* 16px keeps iOS from zooming the page when the field is focused. */
+.is-phone .beacon-capsule input.beacon-input[type="text"] {
+	font-size: 16px;
 }
 
 .is-phone .beacon-headings {
+	top: 8px;
 	right: 8px;
-	width: min(280px, calc(100% - 16px));
+	width: min(300px, calc(100% - 16px));
+}
+
+/* Rows at least 44px tall are easy to tap. */
+.is-phone .beacon-heading-row,
+.is-phone .beacon-menu button.beacon-menu-item {
+	height: 44px;
+	font-size: 15px;
+}
+
+.is-phone .beacon-simple-row,
+.is-phone .beacon-result {
+	min-height: 44px;
+}
+
+/* Touch screens get a brief tint while a row is pressed, in place of hover. */
+@media (hover: none) {
+	.beacon-result:active,
+	.beacon-simple-row:not(.is-static):active,
+	.beacon-more:active,
+	.beacon-heading-row:not(.is-context):active,
+	.beacon-menu button.beacon-menu-item:active {
+		background: var(--beacon-soft);
+	}
 }

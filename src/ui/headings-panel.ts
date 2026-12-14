@@ -1,10 +1,11 @@
-import { MarkdownView, type WorkspaceLeaf } from "obsidian";
+import { MarkdownView, Platform, type WorkspaceLeaf } from "obsidian";
 import type BeaconPlugin from "../main";
 import type { Range } from "../search/engine";
 import { buildFile, type FileData } from "../text/blocks";
 import { fold } from "../text/fold";
 import { scrollEditorTo } from "../editor/highlight";
 import { hiddenLabel, icon, renderMarked } from "./dom";
+import { fitAboveKeyboard } from "./viewport";
 
 const DEPTHS = [2, 3, 4, 6];
 
@@ -29,6 +30,7 @@ export class HeadingsPanel {
 	private nav: number[] = [];
 	private sel = -1;
 	private cursorLine = 0;
+	private unfit: (() => void) | null = null;
 
 	private readonly outside = (e: PointerEvent): void => {
 		if (this.root && !this.root.contains(e.target as Node)) this.close(false);
@@ -58,17 +60,24 @@ export class HeadingsPanel {
 		this.build(this.host);
 		activeDocument.addEventListener("pointerdown", this.outside, true);
 		this.render(true);
-		this.input.focus();
+		if (Platform.isMobile && this.root) {
+			// Leave the keyboard down so the whole outline shows; tap the filter to type.
+			this.unfit = fitAboveKeyboard(this.root, view.contentEl);
+		} else {
+			this.input.focus();
+		}
 	}
 
 	close(restoreFocus = true): void {
 		if (!this.root) return;
 		activeDocument.removeEventListener("pointerdown", this.outside, true);
+		this.unfit?.();
+		this.unfit = null;
 		this.root.remove();
 		this.root = null;
 		this.host?.removeClass("beacon-host");
 		this.host = null;
-		if (restoreFocus) this.view?.editor.focus();
+		if (restoreFocus && !Platform.isMobile) this.view?.editor.focus();
 		this.view = null;
 		this.data = null;
 		this.rows = [];
@@ -260,6 +269,6 @@ export class HeadingsPanel {
 		}
 		editor.setSelection(a, b);
 		editor.scrollIntoView({ from: a, to: b }, true);
-		editor.focus();
+		if (!Platform.isMobile) editor.focus();
 	}
 }

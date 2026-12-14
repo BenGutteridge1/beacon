@@ -153,3 +153,15 @@ test("tables, lists, quotes and code each become blocks", () => {
 	const plains = entry.data.blocks.map((b) => `${b.kind}:${b.plain}`);
 	assert.deepEqual(plains, ["table:a b", "table:one two", "li:item one continued", "li:item two", "quote:quoted more", "code:const x = 1;"]);
 });
+
+import { roomBelow } from "../src/ui/viewport";
+
+test("mobile list room stops at the nearest edge: keyboard, toolbar or view", () => {
+	// Bar ends at 100; keyboard top at 500, toolbar at 456, view bottom at 800.
+	assert.equal(roomBelow(106, [800, 900, 500, 456]), 342);
+	// With no keyboard the view bottom is the limit.
+	assert.equal(roomBelow(106, [800, 900]), 686);
+	// Never collapses below the minimum, and ignores missing edges.
+	assert.equal(roomBelow(400, [410, NaN, 0]), 120);
+	assert.equal(roomBelow(100, []), 120);
+});
