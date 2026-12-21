@@ -148,6 +148,59 @@ test("excalidraw data and frontmatter are skipped; headings form paths", () => {
 	assert.deepEqual(entry.data.paths[textOne.path].map((h) => entry.data.headings[h].plain), ["A", "B"]);
 });
 
+// Shaped like "(Original) When Man Becomes God" in the Tester vault: an Excalidraw note whose
+// writing is ordinary Markdown above the drawing's data.
+const DRAWING = [
+	"---",
+	"excalidraw-plugin: parsed",
+	"---",
+	"# Notes",
+	"- Cherishing is the saving power.",
+	"# Modern Technology",
+	"## Transhumanism",
+	"Enframing reveals the world as standing-reserve.",
+	"# Excalidraw Data",
+	"",
+	"## Text Elements",
+	"Technicity ^pvKMnYBO",
+	"",
+	"The Transhumanist World View ^R0B8M1t7",
+	"",
+	"## Element Links",
+	"R0B8M1t7: [[Technology]]",
+	"",
+	"%%",
+	"## Drawing",
+	"```compressed-json",
+	"N4KAkARALgngDgUwgLgAQQQDwMYEMA2AlgCYBOuA7hADTgQBuCpAzoQPYB2KqATLZMzYBXUtiRoIACyhQ4zZAHoFAc0JRJQgEYA6bGwC2CgF7N6hbEcK4Om",
+	"```",
+	"%%",
+].join("\n");
+
+test("an Excalidraw note's own Markdown and its canvas text are both searched", () => {
+	const entry = makeEntry("When Man Becomes God.md", DRAWING, {}, { excalidraw: true });
+	const plains = entry.data.blocks.map((b) => b.plain);
+	assert.deepEqual(plains, [
+		"Notes", "Cherishing is the saving power.", "Modern Technology", "Transhumanism",
+		"Enframing reveals the world as standing-reserve.", "Technicity", "The Transhumanist World View",
+	]);
+	assert.equal(search(entry, "standing-reserve").length, 1);
+	assert.equal(search(entry, "technicity").length, 1);
+	assert.equal(search(entry, "compressed").length, 0);
+	assert.equal(search(entry, "N4KAkARALgngDgUwgLgAQQQDwMYEMA2AlgCYBOuA7hADTgQBuCpAzoQPYB2KqATLZMzYBXUtiRoIACyhQ4zZAHoFAc0JRJQgEYA6bGwC2CgF7N6hbEcK4Om").length, 0);
+	// Headings above the data form paths; canvas words sit outside them.
+	const enframing = entry.data.blocks[4];
+	assert.deepEqual(entry.data.paths[enframing.path].map((h) => entry.data.headings[h].plain), ["Modern Technology", "Transhumanism"]);
+	assert.deepEqual(entry.data.paths[entry.data.blocks[5].path], []);
+	assert.deepEqual(entry.data.headings.map((h) => h.plain), ["Notes", "Modern Technology", "Transhumanism"]);
+});
+
+test("older drawings with top-level Text Elements and Drawing sections", () => {
+	const old = "---\nexcalidraw-plugin: parsed\n---\n# Text Elements\nOn the canvas ^abc123\n# Drawing\n```json\n{\"type\":\"excalidraw\"}\n```";
+	const plains = makeEntry("old.md", old, {}, { excalidraw: true }).data.blocks.map((b) => b.plain);
+	assert.deepEqual(plains, ["On the canvas"]);
+});
+
 test("tables, lists, quotes and code each become blocks", () => {
 	const entry = makeEntry("a.md", "| a | b |\n|---|---|\n| one | two |\n\n- item one\n  continued\n- item two\n\n> quoted\n> more\n\n```js\nconst x = 1;\n```");
 	const plains = entry.data.blocks.map((b) => `${b.kind}:${b.plain}`);

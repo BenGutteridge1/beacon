@@ -14,9 +14,9 @@ Run **Beacon: Search this note** or **Beacon: Search the vault**. The bar opens 
 
 The field only ever holds what you typed. Switching scope never adds a path or folder to the query.
 
-![Searching the current note: each match shows its heading path, and the editor scrolls to the selected one](./assets/note-search-dark.png)
+![Searching the current note: each match shows its heading path, and the selected one is highlighted in the note](./assets/note-search-dark.png)
 
-- **Note results** show the heading path above each match and its line number. As you move through results, the editor scrolls to each match and highlights it.
+- **Note results** show the heading path above each match and its line number. Every match is highlighted in the note, the selected one most strongly. The note stays where you are until you open a result.
 - **Vault results** are grouped by note, with the note's folder, when it was last changed, and how many matches it has. Each note shows two matches at first; press **↓** to load the rest.
 - **Previews** keep bold, italics, links, tags and code from the note. The window starts at the match, so a match deep inside a long paragraph is still visible.
 - **Opening a result** selects the exact match in the note. **⌘/Ctrl+Enter** opens it in a new tab.

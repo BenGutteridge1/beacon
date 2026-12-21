@@ -38,13 +38,11 @@ export function editorViewOf(view: MarkdownView): EditorView | null {
 	return cm instanceof EditorView ? cm : null;
 }
 
-export function showMatches(view: MarkdownView, ranges: SourceRange[], current: number, scroll: boolean): void {
+/** Highlight every match in the note, the current one strongest. Never scrolls. */
+export function showMatches(view: MarkdownView, ranges: SourceRange[], current: number): void {
 	const cm = editorViewOf(view);
 	if (!cm) return;
-	const effects: StateEffect<unknown>[] = [setMatches.of({ ranges, current })];
-	const target = ranges[current];
-	if (scroll && target) effects.push(EditorView.scrollIntoView(Math.min(target.from, cm.state.doc.length), { y: "center" }));
-	cm.dispatch({ effects });
+	cm.dispatch({ effects: setMatches.of({ ranges, current }) });
 }
 
 export function clearMatches(view: MarkdownView): void {

@@ -349,7 +349,8 @@ export class SearchBar {
 		this.select(next);
 	}
 
-	private select(index: number, scrollEditor = true): void {
+	/** Highlight a result. The note keeps its place until a result is opened. */
+	private select(index: number): void {
 		const old = this.items[this.sel];
 		old?.el.removeClass("is-selected");
 		this.sel = index;
@@ -364,7 +365,7 @@ export class SearchBar {
 			this.updateCount();
 			if (this.view) {
 				const at = this.hitRangeStart.get(item.hit) ?? -1;
-				showMatches(this.view, this.noteRanges, at, scrollEditor && at >= 0);
+				showMatches(this.view, this.noteRanges, at);
 			}
 		}
 	}
@@ -581,7 +582,7 @@ export class SearchBar {
 			this.bindRow(el, item);
 			this.items.push(item);
 		}
-		this.select(0, false);
+		this.select(0);
 	}
 
 	private renderSyntax(): void {
@@ -614,7 +615,7 @@ export class SearchBar {
 		const item: Item = { kind: "switch", el };
 		this.bindRow(el, item);
 		this.items.push(item);
-		this.select(0, false);
+		this.select(0);
 
 		const token = this.token;
 		void (async () => {
@@ -640,7 +641,7 @@ export class SearchBar {
 		el.addEventListener("mousedown", (e) => e.preventDefault());
 		el.addEventListener("click", (e) => {
 			const index = this.items.indexOf(item);
-			if (index >= 0) this.select(index, false);
+			if (index >= 0) this.select(index);
 			this.activate(item, Platform.isMacOS ? e.metaKey : e.ctrlKey);
 		});
 	}
@@ -667,7 +668,7 @@ export class SearchBar {
 		};
 		page();
 		this.paginate(page);
-		this.select(0, true);
+		this.select(0);
 		this.updateCount();
 	}
 
@@ -723,7 +724,7 @@ export class SearchBar {
 		};
 		page();
 		this.paginate(page);
-		this.select(0, false);
+		this.select(0);
 	}
 
 	private titleTerms(): string[] {

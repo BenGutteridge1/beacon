@@ -49,8 +49,14 @@ const FOOTNOTE = /^\[\^[^\]]+\]:[ \t]*/;
 const BLOCK_ID_LINE = /^\s*\^[A-Za-z0-9-]+\s*$/;
 const QUOTE = /^(?:[ \t]{0,3}>[ \t]?)+/;
 
+/** Section headings of an Excalidraw drawing's data, in older drawings that have no "Excalidraw Data" heading. */
+const DRAWING_SECTIONS = new Set(["text elements", "element links", "embedded files", "drawing"]);
+
 export interface BuildOptions {
-	/** Index only the "Text Elements" section (Excalidraw drawings). */
+	/**
+	 * The note is an Excalidraw drawing: besides the note's own markdown, index
+	 * the words on the canvas from its "Text Elements" section.
+	 */
 	excalidraw?: boolean;
 }
 
@@ -84,6 +90,7 @@ export function buildFile(source: string, options: BuildOptions = {}): FileData 
 	let fence: { ch: string; len: number } | null = null;
 	let mathFence = false;
 	let skipLevel = 0;
+	/** Inside a drawing's "Text Elements" section, which is indexed although its parent data section is not. */
 	let excalidrawText = false;
 
 	const internPath = (): number => {
@@ -138,7 +145,7 @@ export function buildFile(source: string, options: BuildOptions = {}): FileData 
 				fence = null;
 				continue;
 			}
-			if (skipLevel === 0 && (!options.excalidraw || excalidrawText) && text.trim().length > 0) {
+			if ((skipLevel === 0 || excalidrawText) && text.trim().length > 0) {
 				start("code", l, lineStart, lineEnd, true);
 				flush();
 			}
@@ -170,12 +177,22 @@ export function buildFile(source: string, options: BuildOptions = {}): FileData 
 			const plainLower = proj.plain.toLowerCase();
 
 			if (skipLevel > 0) {
-				if (level > skipLevel) continue;
+				if (level > skipLevel) {
+					if (options.excalidraw) excalidrawText = plainLower === "text elements";
+					continue;
+				}
 				skipLevel = 0;
+				excalidrawText = false;
 			}
-			if (plainLower === "excalidraw data") { skipLevel = level; continue; }
-			if (options.excalidraw) {
-				excalidrawText = plainLower === "text elements";
+			// A drawing's data: "# Excalidraw Data" today, or top-level sections in older drawings.
+			const data = plainLower === "excalidraw data"
+				|| (options.excalidraw && DRAWING_SECTIONS.has(plainLower));
+			if (data) {
+				skipLevel = level;
+				excalidrawText = options.excalidraw === true && plainLower === "text elements";
+				// Words on the canvas sit outside the note's own headings.
+				stack.length = 0;
+				currentPath = internPath();
 				continue;
 			}
 
@@ -191,8 +208,7 @@ export function buildFile(source: string, options: BuildOptions = {}): FileData 
 			continue;
 		}
 
-		if (skipLevel > 0) continue;
-		if (options.excalidraw && !excalidrawText) continue;
+		if (skipLevel > 0 && !excalidrawText) continue;
 
 		const fenceOpen = FENCE.exec(rest);
 		if (fenceOpen) {
