@@ -3,7 +3,6 @@ import type BeaconPlugin from "../main";
 import type { Range } from "../search/engine";
 import { buildFile, type FileData } from "../text/blocks";
 import { fold } from "../text/fold";
-import { scrollEditorTo } from "../editor/highlight";
 import { hiddenLabel, icon, renderMarked } from "./dom";
 import { fitAboveKeyboard } from "./viewport";
 
@@ -59,7 +58,7 @@ export class HeadingsPanel {
 		this.host.addClass("beacon-host");
 		this.build(this.host);
 		activeDocument.addEventListener("pointerdown", this.outside, true);
-		this.render(true);
+		this.render();
 		if (Platform.isMobile && this.root) {
 			// Leave the keyboard down so the whole outline shows; tap the filter to type.
 			this.unfit = fitAboveKeyboard(this.root, view.contentEl);
@@ -94,7 +93,7 @@ export class HeadingsPanel {
 		await this.plugin.saveSettings();
 		if (!this.root) return;
 		this.updateDepth();
-		this.render(false);
+		this.render();
 	}
 
 	private build(host: HTMLElement): void {
@@ -117,7 +116,7 @@ export class HeadingsPanel {
 		this.card = root.createDiv({ cls: "beacon-card" });
 		this.card.setAttribute("role", "listbox");
 
-		this.input.addEventListener("input", () => this.render(false));
+		this.input.addEventListener("input", () => this.render());
 		this.input.addEventListener("keydown", (e) => this.onKey(e));
 		this.root = root;
 	}
@@ -129,7 +128,7 @@ export class HeadingsPanel {
 		hiddenLabel(this.depthBtn, depth >= 6 ? "Showing every heading level" : `Showing heading levels 1 to ${depth}`);
 	}
 
-	private render(initial: boolean): void {
+	private render(): void {
 		const data = this.data;
 		if (!data) return;
 		const depth = this.plugin.settings.headingDepth;
@@ -199,7 +198,7 @@ export class HeadingsPanel {
 			const at = this.nav.findIndex((r) => this.rows[r].heading === current);
 			if (at >= 0) start = at;
 		}
-		if (this.nav.length > 0) this.select(start, !initial);
+		if (this.nav.length > 0) this.select(start);
 	}
 
 	private cursorHeading(visible: number[]): number {
@@ -213,7 +212,8 @@ export class HeadingsPanel {
 		return current;
 	}
 
-	private select(navIndex: number, scrollEditor: boolean): void {
+	/** Highlight a row. The note itself stays put until a heading is chosen. */
+	private select(navIndex: number): void {
 		const old = this.rows[this.nav[this.sel]];
 		old?.el.removeClass("is-selected");
 		this.sel = navIndex;
@@ -221,20 +221,17 @@ export class HeadingsPanel {
 		if (!row) return;
 		row.el.addClass("is-selected");
 		row.el.scrollIntoView({ block: "nearest" });
-		if (scrollEditor && this.view && this.data) {
-			scrollEditorTo(this.view, this.data.lineStarts[this.data.headings[row.heading].line] ?? 0);
-		}
 	}
 
 	private onKey(e: KeyboardEvent): void {
 		switch (e.key) {
 			case "ArrowDown":
 				e.preventDefault();
-				if (this.nav.length) this.select(Math.min(this.nav.length - 1, this.sel + 1), true);
+				if (this.nav.length) this.select(Math.min(this.nav.length - 1, this.sel + 1));
 				break;
 			case "ArrowUp":
 				e.preventDefault();
-				if (this.nav.length) this.select(Math.max(0, this.sel - 1), true);
+				if (this.nav.length) this.select(Math.max(0, this.sel - 1));
 				break;
 			case "Enter": {
 				if (e.isComposing) return;

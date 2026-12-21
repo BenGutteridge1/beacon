@@ -47,12 +47,6 @@ export function showMatches(view: MarkdownView, ranges: SourceRange[], current: 
 	cm.dispatch({ effects });
 }
 
-export function scrollEditorTo(view: MarkdownView, offset: number): void {
-	const cm = editorViewOf(view);
-	if (!cm) return;
-	cm.dispatch({ effects: EditorView.scrollIntoView(Math.min(offset, cm.state.doc.length), { y: "center" }) });
-}
-
 export function clearMatches(view: MarkdownView): void {
 	const cm = editorViewOf(view);
 	if (!cm) return;
