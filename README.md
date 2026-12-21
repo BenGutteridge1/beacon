@@ -48,7 +48,7 @@ Run **Beacon: Open heading navigator**. A panel opens on the right of the note w
 - A gold dot marks the heading your cursor is under, and it starts selected.
 - Type to filter. The headings above each match stay visible, dimmed, so you can see where it sits.
 - The **H2 / H3 / H4 / All** chip sets how deep the outline goes, and Beacon remembers it.
-- **↑↓** scroll the note to each heading. **Enter** or a click jumps there.
+- **↑↓** move through the headings. The note stays where you are until **Enter** or a click jumps to the one you chose.
 - **Esc** or a click outside closes the panel.
 
 ## Light mode
