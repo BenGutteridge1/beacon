@@ -1,6 +1,7 @@
 import { MarkdownView, Platform, type WorkspaceLeaf } from "obsidian";
 import type BeaconPlugin from "../main";
 import type { Range } from "../search/engine";
+import { isDrawing } from "../search/vault-index";
 import { buildFile, type FileData } from "../text/blocks";
 import { fold } from "../text/fold";
 import { hiddenLabel, icon, renderMarked } from "./dom";
@@ -52,7 +53,11 @@ export class HeadingsPanel {
 		if (!view) return;
 		this.close(false);
 		this.view = view;
-		this.data = buildFile(view.editor.getValue());
+		const file = view.file;
+		this.data = buildFile(view.editor.getValue(), {
+			excalidraw: file ? isDrawing(file.path, this.plugin.app.metadataCache.getFileCache(file)) : false,
+			dataHeadings: !this.plugin.settings.excludeExcalidrawDataFromHeadings,
+		});
 		this.cursorLine = view.editor.getCursor().line;
 		this.host = view.contentEl;
 		this.host.addClass("beacon-host");

@@ -107,11 +107,12 @@ export class SearchBar {
 		const host = target instanceof ItemView ? target.contentEl : target?.containerEl ?? ws.containerEl;
 		this.host = host;
 		host.addClass("beacon-host");
+		host.toggleClass("beacon-blur", this.plugin.settings.blur);
 		try {
 			this.build(host);
 		} catch (error) {
 			host.querySelector(":scope > .beacon-search")?.remove();
-			host.removeClass("beacon-host");
+			host.removeClass("beacon-host", "beacon-blur");
 			throw error;
 		}
 		this.input.value = this.lastQuery[scope];
@@ -139,7 +140,7 @@ export class SearchBar {
 		this.root.remove();
 		this.root = null;
 		this.menu = null;
-		this.host?.removeClass("beacon-host");
+		this.host?.removeClass("beacon-host", "beacon-blur");
 		this.host = null;
 		// On phones and tablets, focusing the editor would raise the keyboard.
 		if (restoreFocus && this.view && !Platform.isMobile) this.view.editor.focus();
@@ -436,6 +437,7 @@ export class SearchBar {
 			vocabulary: index.vocabulary,
 			totalFiles: index.entries.size,
 			docFrequency: index.isBuilt ? (t) => index.docFrequency(t) : undefined,
+			skipHeadings: this.plugin.settings.excludeHeadingMatches,
 		});
 	}
 

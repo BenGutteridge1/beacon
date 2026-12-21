@@ -14,11 +14,18 @@ export default class BeaconPlugin extends Plugin {
 	async onload(): Promise<void> {
 		this.settings = readSettings(await this.loadData());
 		this.index = new VaultIndex(this.app);
+		this.applyCanvasText();
 		this.applyExclusions();
 		this.registerEditorExtension(highlightExtension);
 		this.bar = new SearchBar(this);
 		this.headings = new HeadingsPanel(this);
 
+		this.addCommand({
+			id: "open-search",
+			name: "Open search",
+			icon: "search",
+			callback: () => this.bar.open(this.settings.defaultScope),
+		});
 		this.addCommand({
 			id: "search-note",
 			name: "Search this note",
@@ -71,7 +78,7 @@ export default class BeaconPlugin extends Plugin {
 		});
 
 		// A one-tap way in on phones, where there are no hotkeys. Hide it from the ribbon menu if not wanted.
-		this.addRibbonIcon("search", "Beacon search", () => this.bar.open("vault"));
+		this.addRibbonIcon("search", "Beacon search", () => this.bar.open(this.settings.defaultScope));
 
 		this.addSettingTab(new BeaconSettingTab(this.app, this));
 
@@ -90,6 +97,10 @@ export default class BeaconPlugin extends Plugin {
 	onunload(): void {
 		this.bar?.close(false);
 		this.headings?.close(false);
+	}
+
+	applyCanvasText(): void {
+		this.index.setCanvasText(!this.settings.excludeExcalidrawData);
 	}
 
 	applyExclusions(): void {

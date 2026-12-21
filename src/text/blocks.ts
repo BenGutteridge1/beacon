@@ -53,11 +53,12 @@ const QUOTE = /^(?:[ \t]{0,3}>[ \t]?)+/;
 const DRAWING_SECTIONS = new Set(["text elements", "element links", "embedded files", "drawing"]);
 
 export interface BuildOptions {
-	/**
-	 * The note is an Excalidraw drawing: besides the note's own markdown, index
-	 * the words on the canvas from its "Text Elements" section.
-	 */
+	/** The note is an Excalidraw drawing, so older top-level data sections are recognised too. */
 	excalidraw?: boolean;
+	/** Index the words on a drawing's canvas, from the "Text Elements" part of its Excalidraw data. */
+	canvasText?: boolean;
+	/** List the Excalidraw data heading and the headings under it (for the heading navigator). */
+	dataHeadings?: boolean;
 }
 
 export function lineStartsOf(source: string): Int32Array {
@@ -176,24 +177,26 @@ export function buildFile(source: string, options: BuildOptions = {}): FileData 
 			const proj = project(source, [a, b]);
 			const plainLower = proj.plain.toLowerCase();
 
+			let inData = false;
 			if (skipLevel > 0) {
-				if (level > skipLevel) {
-					if (options.excalidraw) excalidrawText = plainLower === "text elements";
-					continue;
-				}
-				skipLevel = 0;
-				excalidrawText = false;
+				if (level > skipLevel) inData = true;
+				else skipLevel = 0;
 			}
 			// A drawing's data: "# Excalidraw Data" today, or top-level sections in older drawings.
-			const data = plainLower === "excalidraw data"
-				|| (options.excalidraw && DRAWING_SECTIONS.has(plainLower));
-			if (data) {
+			if (!inData && (plainLower === "excalidraw data" || (options.excalidraw && DRAWING_SECTIONS.has(plainLower)))) {
+				inData = true;
 				skipLevel = level;
-				excalidrawText = options.excalidraw === true && plainLower === "text elements";
-				// Words on the canvas sit outside the note's own headings.
+				// The data sits outside the note's own headings.
 				stack.length = 0;
-				currentPath = internPath();
-				continue;
+			}
+			if (inData) {
+				excalidrawText = options.canvasText === true && plainLower === "text elements";
+				if (!options.dataHeadings) {
+					currentPath = internPath();
+					continue;
+				}
+			} else {
+				excalidrawText = false;
 			}
 
 			while (stack.length > 0 && headings[stack[stack.length - 1]].level >= level) stack.pop();

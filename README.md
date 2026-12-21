@@ -6,7 +6,7 @@ Beacon is a compact search bar for Obsidian. It floats over the note you're work
 
 ## Search
 
-Run **Beacon: Search this note** or **Beacon: Search the vault**. The bar opens centred at the top of the note, in three parts:
+Run **Beacon: Search this note** or **Beacon: Search the vault**, or **Beacon: Open search** to start in your default scope. The bar opens centred at the top of the note, in three parts:
 
 - **Scope bubble** on the left: switches between this note and the vault. **Tab** does the same.
 - **Search field** in the middle: shows the match count and has a fuzzy-matching toggle.
@@ -95,9 +95,21 @@ Every action is also a command, so you can give it any hotkey under **Settings â
 
 ## Settings
 
+**Search**
+
+- **Default scope**: this note or the vault. It sets where the ribbon button and **Beacon: Open search** start.
+- **Blur background**: blur the note behind the search bar while it's open.
 - **Fuzzy matching** on or off.
+- **Exclude heading matches**: don't list matches on heading lines. Headings still show as the path above a match.
 - **Excluded paths**: one folder, path or glob per line, such as `Templates` or `Archive/**/*.md`. These notes are never searched.
 - **Clear recent searches**.
+
+**Excalidraw**
+
+An Excalidraw note's own writing is searched like any note. The words on its canvas are searched too, and its encoded drawing data never is.
+
+- **Exclude Excalidraw data**: leave out the drawing's Excalidraw Data section, including the words on the canvas.
+- **Exclude Excalidraw data from the heading navigator**: hide the Excalidraw Data heading and the headings under it.
 
 ## Performance
 

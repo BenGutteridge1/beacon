@@ -4,7 +4,8 @@ import { makeEntry } from "../src/search/entry";
 import { PreparedQuery, type FileEntry, type Hit } from "../src/search/engine";
 import { parseQuery } from "../src/search/query";
 import { buildSnippet } from "../src/search/snippet";
-import { projectBlock } from "../src/text/blocks";
+import { buildFile, projectBlock } from "../src/text/blocks";
+import { readSettings } from "../src/settings-data";
 import { project, F_BOLD, F_LINK } from "../src/text/project";
 
 function words(entry: FileEntry): Map<string, number> {
@@ -178,7 +179,7 @@ const DRAWING = [
 ].join("\n");
 
 test("an Excalidraw note's own Markdown and its canvas text are both searched", () => {
-	const entry = makeEntry("When Man Becomes God.md", DRAWING, {}, { excalidraw: true });
+	const entry = makeEntry("When Man Becomes God.md", DRAWING, {}, { excalidraw: true, canvasText: true });
 	const plains = entry.data.blocks.map((b) => b.plain);
 	assert.deepEqual(plains, [
 		"Notes", "Cherishing is the saving power.", "Modern Technology", "Transhumanism",
@@ -197,8 +198,47 @@ test("an Excalidraw note's own Markdown and its canvas text are both searched", 
 
 test("older drawings with top-level Text Elements and Drawing sections", () => {
 	const old = "---\nexcalidraw-plugin: parsed\n---\n# Text Elements\nOn the canvas ^abc123\n# Drawing\n```json\n{\"type\":\"excalidraw\"}\n```";
-	const plains = makeEntry("old.md", old, {}, { excalidraw: true }).data.blocks.map((b) => b.plain);
+	const plains = makeEntry("old.md", old, {}, { excalidraw: true, canvasText: true }).data.blocks.map((b) => b.plain);
 	assert.deepEqual(plains, ["On the canvas"]);
+});
+
+test("Exclude Excalidraw data leaves out the canvas words but keeps the note's own writing", () => {
+	const entry = makeEntry("When Man Becomes God.md", DRAWING, {}, { excalidraw: true, canvasText: false });
+	assert.equal(search(entry, "technicity").length, 0);
+	assert.equal(search(entry, "standing-reserve").length, 1);
+});
+
+test("the heading navigator can list the Excalidraw data headings", () => {
+	const shown = buildFile(DRAWING, { excalidraw: true, dataHeadings: true });
+	assert.deepEqual(shown.headings.map((h) => h.plain), [
+		"Notes", "Modern Technology", "Transhumanism", "Excalidraw Data", "Text Elements", "Element Links", "Drawing",
+	]);
+	assert.equal(shown.headings.every((h) => h.block >= 0), true);
+	const hidden = buildFile(DRAWING, { excalidraw: true });
+	assert.deepEqual(hidden.headings.map((h) => h.plain), ["Notes", "Modern Technology", "Transhumanism"]);
+});
+
+test("Exclude heading matches drops heading hits but headings still lead to the text under them", () => {
+	const entry = makeEntry("a.md", "# Beauty of things\nThe cherry blossom falls.\n# Other\nbeauty in passing");
+	const find = (q: string, skipHeadings: boolean): string[] => {
+		const prepared = new PreparedQuery(parseQuery(q), { fuzzy: false, vocabulary: words(entry), totalFiles: 1, skipHeadings });
+		return prepared.searchFile(entry).map((h) => h.block.plain);
+	};
+	// A word in a heading also finds the text under that heading.
+	assert.deepEqual(find("beauty", false), ["Beauty of things", "The cherry blossom falls.", "beauty in passing"]);
+	assert.deepEqual(find("beauty", true), ["The cherry blossom falls.", "beauty in passing"]);
+	assert.deepEqual(find("beauty blossom", true), ["The cherry blossom falls."]);
+});
+
+test("1.5 settings carry over", () => {
+	const s = readSettings({ defaultScope: "file", excludeExcalidrawData: true, excludeExcalidrawDataFromHeadings: true, excludeHeadingMatches: true, blurBackground: true, excludedFiles: "Archive/" });
+	assert.equal(s.defaultScope, "note");
+	assert.equal(s.excludeExcalidrawData, true);
+	assert.equal(s.excludeExcalidrawDataFromHeadings, true);
+	assert.equal(s.excludeHeadingMatches, true);
+	assert.equal(s.blur, false);
+	assert.equal(s.excluded, "Archive/");
+	assert.equal(readSettings({ defaultScope: "vault" }).defaultScope, "vault");
 });
 
 test("tables, lists, quotes and code each become blocks", () => {

@@ -10,6 +10,11 @@ function yieldToUi(): Promise<void> {
 	return new Promise((resolve) => window.setTimeout(resolve, 0));
 }
 
+/** An Excalidraw drawing stored as Markdown. */
+export function isDrawing(path: string, cache: CachedMetadata | null): boolean {
+	return path.endsWith(".excalidraw.md") || cache?.frontmatter?.["excalidraw-plugin"] !== undefined;
+}
+
 export function globToRegex(pattern: string): RegExp {
 	const p = pattern.trim().replace(/^\/+/, "");
 	if (!/[*?]/.test(p)) {
@@ -39,6 +44,8 @@ export class VaultIndex {
 	private readonly wordsByPath = new Map<string, Set<string>>();
 	private readonly dfCache = new Map<string, number>();
 	private exclusions: RegExp[] = [];
+	/** Index the words on Excalidraw canvases. */
+	private canvasText = true;
 	private building: Promise<void> | null = null;
 	private built = false;
 	progress = 0;
@@ -55,6 +62,18 @@ export class VaultIndex {
 			this.building = null;
 			void this.ready();
 		}
+	}
+
+	/** Include or leave out the words on Excalidraw canvases, rebuilding the index if that changes. */
+	setCanvasText(on: boolean): void {
+		if (on === this.canvasText) return;
+		this.canvasText = on;
+		// Before the first build there's nothing to redo; the build will read the new setting.
+		if (!this.built && !this.building) return;
+		for (const path of [...this.entries.keys()]) this.remove(path);
+		this.built = false;
+		this.building = null;
+		void this.ready();
 	}
 
 	isExcluded(path: string): boolean {
@@ -121,7 +140,8 @@ export class VaultIndex {
 			props: cache?.frontmatter ?? {},
 			mtime: file.stat.mtime,
 		}, {
-			excalidraw: file.path.endsWith(".excalidraw.md") || cache?.frontmatter?.["excalidraw-plugin"] !== undefined,
+			excalidraw: isDrawing(file.path, cache),
+			canvasText: this.canvasText,
 		});
 		this.remove(file.path);
 		this.entries.set(file.path, entry);

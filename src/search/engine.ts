@@ -45,6 +45,8 @@ export interface EngineContext {
 	totalFiles: number;
 	/** Notes containing a folded term, for rarity weighting. */
 	docFrequency?: (term: string) => number;
+	/** Don't return headings themselves as hits; they still count as the path above a block. */
+	skipHeadings?: boolean;
 }
 
 export const WORD_RE = /[\p{L}\p{N}_]+(?:['-][\p{L}\p{N}_]+)*/gu;
@@ -309,8 +311,10 @@ export class PreparedQuery {
 	readonly groups: Prepared[][];
 	/** Folded terms a note must contain (per group) before its blocks are scanned. */
 	private readonly required: { needle: string; fuzzy: Map<string, number> | null }[][];
+	private readonly skipHeadings: boolean;
 
 	constructor(readonly query: Query, ctx: EngineContext) {
+		this.skipHeadings = ctx.skipHeadings === true;
 		this.groups = query.groups.map((group) =>
 			group.map((clause) => {
 				const needle = clause.caseSensitive ? clause.value : clause.fold;
@@ -353,13 +357,15 @@ export class PreparedQuery {
 			}
 			if (!hasBlockClause(group.map((p) => p.clause))) {
 				const negatives = group.filter((p) => p.clause.negative && !isFileKind(p.clause.kind));
-				const first = entry.data.blocks.find((b) => negatives.every((p) => matchBlock(entry, b, [p]) !== null));
+				const first = entry.data.blocks.find((b) => !(this.skipHeadings && b.kind === "h")
+					&& negatives.every((p) => matchBlock(entry, b, [p]) !== null));
 				if (first && !best.has(first)) {
 					best.set(first, { entry, block: first, score: 0.5, ranges: [], crumbs: new Map(), fuzzy: false, fileOnly: true });
 				}
 				return;
 			}
 			for (const block of entry.data.blocks) {
+				if (this.skipHeadings && block.kind === "h") continue;
 				const m = matchBlock(entry, block, group);
 				if (!m) continue;
 				const prev = best.get(block);

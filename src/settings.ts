@@ -1,41 +1,8 @@
 import { Platform, PluginSettingTab, Setting, type App, type SettingDefinitionItem } from "obsidian";
 import type BeaconPlugin from "./main";
-import type { NoteSort, VaultSort } from "./search/results";
+import { TOGGLES, type DefaultScope, type ToggleKey } from "./settings-data";
 
-export interface BeaconSettings {
-	fuzzy: boolean;
-	sortNote: NoteSort;
-	sortVault: VaultSort;
-	headingDepth: number;
-	excluded: string;
-	recent: string[];
-}
-
-export const DEFAULT_SETTINGS: BeaconSettings = {
-	fuzzy: false,
-	sortNote: "relevance",
-	sortVault: "relevance",
-	headingDepth: 6,
-	excluded: "",
-	recent: [],
-};
-
-const NOTE_SORTS: NoteSort[] = ["relevance", "position"];
-const VAULT_SORTS: VaultSort[] = ["relevance", "modified", "name", "folder"];
-
-/** Read saved data, keeping only values this version understands. */
-export function readSettings(raw: unknown): BeaconSettings {
-	const data = (raw && typeof raw === "object" ? raw : {}) as Record<string, unknown>;
-	const s: BeaconSettings = { ...DEFAULT_SETTINGS, recent: [] };
-	if (typeof data.fuzzy === "boolean") s.fuzzy = data.fuzzy;
-	if (NOTE_SORTS.includes(data.sortNote as NoteSort)) s.sortNote = data.sortNote as NoteSort;
-	if (VAULT_SORTS.includes(data.sortVault as VaultSort)) s.sortVault = data.sortVault as VaultSort;
-	if ([2, 3, 4, 6].includes(data.headingDepth as number)) s.headingDepth = data.headingDepth as number;
-	if (typeof data.excluded === "string") s.excluded = data.excluded;
-	else if (typeof data.excludedFiles === "string") s.excluded = data.excludedFiles;
-	if (Array.isArray(data.recent)) s.recent = data.recent.filter((q): q is string => typeof q === "string").slice(0, 8);
-	return s;
-}
+export { DEFAULT_SETTINGS, readSettings, type BeaconSettings, type DefaultScope } from "./settings-data";
 
 const KEYS: [string, string][] = [
 	["Tab", "Switch between this note and the vault"],
@@ -48,17 +15,31 @@ const KEYS: [string, string][] = [
 ];
 
 const TEXT = {
+	searchHeading: "Search",
+	scopeName: "Default scope",
+	scopeDesc: "Where the ribbon button and the Open search command start. Tab switches at any time.",
+	blurName: "Blur background",
+	blurDesc: "Blur the note behind the search bar while it's open.",
 	fuzzyName: "Fuzzy matching",
 	fuzzyDesc: "Also find words with a typo or two. Exact matches always rank first.",
+	headingMatchesName: "Exclude heading matches",
+	headingMatchesDesc: "Don't list matches on heading lines. Headings still show as the path above a match, and words in a heading still find the text under it.",
 	excludedName: "Excluded paths",
 	excludedDesc: "One folder, path or pattern per line, such as Templates or Archive/**/*.md. These notes are never searched.",
 	recentName: "Recent searches",
 	recentDesc: "Shown when the search bar opens empty.",
+	drawingHeading: "Excalidraw",
+	dataName: "Exclude Excalidraw data",
+	dataDesc: "Leave out a drawing's Excalidraw Data section, including the words on its canvas. The drawing's encoded data is never searched.",
+	dataHeadingsName: "Exclude Excalidraw data from the heading navigator",
+	dataHeadingsDesc: "Hide the Excalidraw Data heading and the headings under it.",
 	keysHeading: "Keys in the search bar",
 	keysNote: "Every action is also a command, so you can give it your own hotkey in Settings › Hotkeys.",
 };
 
-type SettingKey = "fuzzy" | "excluded";
+const SCOPES: Record<DefaultScope, string> = { note: "This note", vault: "The vault" };
+
+type SettingKey = ToggleKey | "defaultScope" | "excluded";
 
 export class BeaconSettingTab extends PluginSettingTab {
 	constructor(app: App, private readonly plugin: BeaconPlugin) {
@@ -67,19 +48,33 @@ export class BeaconSettingTab extends PluginSettingTab {
 
 	/** Obsidian 1.13 and later: drawn by Obsidian and included in settings search. */
 	getSettingDefinitions(): SettingDefinitionItem<SettingKey>[] {
+		const toggle = (key: ToggleKey, name: string, desc: string) => ({ name, desc, control: { type: "toggle" as const, key } });
 		return [
-			{ name: TEXT.fuzzyName, desc: TEXT.fuzzyDesc, control: { type: "toggle", key: "fuzzy" } },
 			{
-				name: TEXT.excludedName,
-				desc: TEXT.excludedDesc,
-				control: { type: "textarea", key: "excluded", rows: 4 },
+				type: "group",
+				heading: TEXT.searchHeading,
+				items: [
+					{ name: TEXT.scopeName, desc: TEXT.scopeDesc, control: { type: "dropdown", key: "defaultScope", options: SCOPES } },
+					toggle("blur", TEXT.blurName, TEXT.blurDesc),
+					toggle("fuzzy", TEXT.fuzzyName, TEXT.fuzzyDesc),
+					toggle("excludeHeadingMatches", TEXT.headingMatchesName, TEXT.headingMatchesDesc),
+					{ name: TEXT.excludedName, desc: TEXT.excludedDesc, control: { type: "textarea", key: "excluded", rows: 4 } },
+					{
+						name: TEXT.recentName,
+						desc: TEXT.recentDesc,
+						render: (setting) => {
+							setting.addButton((b) => b.setButtonText("Clear").onClick(() => void this.clearRecent()));
+						},
+					},
+				],
 			},
 			{
-				name: TEXT.recentName,
-				desc: TEXT.recentDesc,
-				render: (setting) => {
-					setting.addButton((b) => b.setButtonText("Clear").onClick(() => void this.clearRecent()));
-				},
+				type: "group",
+				heading: TEXT.drawingHeading,
+				items: [
+					toggle("excludeExcalidrawData", TEXT.dataName, TEXT.dataDesc),
+					toggle("excludeExcalidrawDataFromHeadings", TEXT.dataHeadingsName, TEXT.dataHeadingsDesc),
+				],
 			},
 			{
 				type: "group",
@@ -95,15 +90,21 @@ export class BeaconSettingTab extends PluginSettingTab {
 	}
 
 	getControlValue(key: string): unknown {
-		return key === "fuzzy" ? this.plugin.settings.fuzzy : key === "excluded" ? this.plugin.settings.excluded : undefined;
+		const settings = this.plugin.settings;
+		if (key === "defaultScope" || key === "excluded") return settings[key];
+		if ((TOGGLES as readonly string[]).includes(key)) return settings[key as ToggleKey];
+		return undefined;
 	}
 
 	async setControlValue(key: string, value: unknown): Promise<void> {
-		if (key === "fuzzy" && typeof value === "boolean") this.plugin.settings.fuzzy = value;
-		else if (key === "excluded" && typeof value === "string") this.plugin.settings.excluded = value;
+		const settings = this.plugin.settings;
+		if (key === "defaultScope" && (value === "note" || value === "vault")) settings.defaultScope = value;
+		else if (key === "excluded" && typeof value === "string") settings.excluded = value;
+		else if ((TOGGLES as readonly string[]).includes(key) && typeof value === "boolean") settings[key as ToggleKey] = value;
 		else return;
 		await this.plugin.saveSettings();
 		if (key === "excluded") this.plugin.applyExclusions();
+		if (key === "excludeExcalidrawData") this.plugin.applyCanvasText();
 	}
 
 	private async clearRecent(): Promise<void> {
@@ -114,25 +115,36 @@ export class BeaconSettingTab extends PluginSettingTab {
 	/** Fallback for Obsidian versions before 1.13, which don't read the definitions above. */
 	display(): void {
 		const { containerEl } = this;
+		const settings = this.plugin.settings;
 		containerEl.empty();
+		const toggle = (key: ToggleKey, name: string, desc: string): void => {
+			new Setting(containerEl).setName(name).setDesc(desc)
+				.addToggle((t) => t.setValue(settings[key]).onChange((v) => this.setControlValue(key, v)));
+		};
 
+		new Setting(containerEl).setName(TEXT.searchHeading).setHeading();
 		new Setting(containerEl)
-			.setName(TEXT.fuzzyName)
-			.setDesc(TEXT.fuzzyDesc)
-			.addToggle((t) => t.setValue(this.plugin.settings.fuzzy).onChange((v) => this.setControlValue("fuzzy", v)));
-
+			.setName(TEXT.scopeName)
+			.setDesc(TEXT.scopeDesc)
+			.addDropdown((d) => d.addOptions(SCOPES).setValue(settings.defaultScope).onChange((v) => this.setControlValue("defaultScope", v)));
+		toggle("blur", TEXT.blurName, TEXT.blurDesc);
+		toggle("fuzzy", TEXT.fuzzyName, TEXT.fuzzyDesc);
+		toggle("excludeHeadingMatches", TEXT.headingMatchesName, TEXT.headingMatchesDesc);
 		new Setting(containerEl)
 			.setName(TEXT.excludedName)
 			.setDesc(TEXT.excludedDesc)
 			.addTextArea((t) => {
-				t.setValue(this.plugin.settings.excluded).onChange((v) => this.setControlValue("excluded", v));
+				t.setValue(settings.excluded).onChange((v) => this.setControlValue("excluded", v));
 				t.inputEl.rows = 4;
 			});
-
 		new Setting(containerEl)
 			.setName(TEXT.recentName)
 			.setDesc(TEXT.recentDesc)
 			.addButton((b) => b.setButtonText("Clear").onClick(() => void this.clearRecent()));
+
+		new Setting(containerEl).setName(TEXT.drawingHeading).setHeading();
+		toggle("excludeExcalidrawData", TEXT.dataName, TEXT.dataDesc);
+		toggle("excludeExcalidrawDataFromHeadings", TEXT.dataHeadingsName, TEXT.dataHeadingsDesc);
 
 		if (Platform.isPhone) return;
 		new Setting(containerEl).setName(TEXT.keysHeading).setHeading();

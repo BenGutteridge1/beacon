@@ -29,6 +29,17 @@ body.theme-dark {
 	position: relative;
 }
 
+/* Optional blur over the note while the search bar is open (Blur background setting). */
+.beacon-host.beacon-blur::before {
+	content: "";
+	position: absolute;
+	inset: 0;
+	z-index: var(--layer-popover);
+	pointer-events: none;
+	background: color-mix(in srgb, var(--background-primary) 20%, transparent);
+	backdrop-filter: blur(2px);
+}
+
 .beacon-sr {
 	position: absolute;
 	width: 1px;
